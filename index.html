@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grover Search Engine &amp; Quantum Mini-Sudoku Solver</title>
+  <meta name="description" content="Interactive Grover's Algorithm simulator, 2x2 binary Mini-Sudoku SAT solver, and Qiskit 2.x benchmark results (Project 17)." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark" aria-hidden="true">∣ψ⟩</span>
+        <span class="brand-text">Grover Engine</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#search-sim">Search Sim</a>
+        <a href="#sudoku-sim">Mini-Sudoku</a>
+        <a href="#benchmarks">Results</a>
+        <a href="#figures">Figures</a>
+        <a href="#quickstart">Code</a>
+      </nav>
+      <a href="https://github.com/Roshni61/Grover" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">
+        GitHub ↗
+      </a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="container">
+        <div class="eyebrow">Quantum Computing Internship Handbook · Project 17</div>
+        <h1>Grover Search Engine &amp; Quantum Mini-Sudoku Solver</h1>
+        <p class="hero-sub">
+          A Qiskit 2.x implementation of universal Grover search, a 9-qubit Boolean-constraint
+          Mini-Sudoku oracle with phase kickback and ancilla uncomputation, depolarizing noise analysis,
+          and quadratic-scaling verification — paired with a live in-browser statevector simulator.
+        </p>
+        <div class="hero-actions">
+          <a href="#search-sim" class="btn btn-primary">Launch Live Simulator</a>
+          <a href="#sudoku-sim" class="btn btn-secondary">Solve Mini-Sudoku</a>
+          <a href="https://github.com/Roshni61/Grover" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Source on GitHub ↗</a>
+          <a href="./Grover_Project_Report.docx" download class="btn btn-outline">Download Report (.docx)</a>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Search <code>1011</code> (k=3)</div>
+            <div class="kpi-value accent-cyan">96.13%</div>
+            <div class="kpi-note">Exact theory matches Qiskit · 26.3% noisy (2% CX)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Overshoot (k=5)</div>
+            <div class="kpi-value accent-amber">12.55%</div>
+            <div class="kpi-note">Over-rotating past optimal k=3 drops success</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Mini-Sudoku (k=2)</div>
+            <div class="kpi-value accent-emerald">94.53%</div>
+            <div class="kpi-note">Finds both <code>0110</code> &amp; <code>1001</code> · 28.3% noisy</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Uncomputation Gain</div>
+            <div class="kpi-value accent-violet">+49.2 pp</div>
+            <div class="kpi-note">94.53% clean vs 45.31% broken oracle (k=2)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Target Search Simulator -->
+    <section id="search-sim" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Interactive Statevector Simulator</div>
+            <h2>Single-Target Grover Search</h2>
+            <p class="section-desc">
+              Explore amplitude amplification live in your browser. Inspect how the oracle flips the
+              phase of <code>|target⟩</code> and the diffuser inverts every amplitude about the mean.
+            </p>
+          </div>
+        </div>
+
+        <div class="panel sim-grid">
+          <div class="controls-col">
+            <div class="control-group">
+              <label for="search-n">Number of qubits (<code>n</code>): <strong id="search-n-val">4</strong> <span class="muted">(N = <span id="search-N-val">16</span>)</span></label>
+              <input type="range" id="search-n" min="2" max="5" step="1" value="4" />
+            </div>
+
+            <div class="control-group">
+              <label for="search-target">Target bitstring (little-endian: q<sub>n-1</sub>…q<sub>0</sub>)</label>
+              <div class="input-row">
+                <input type="text" id="search-target" value="1011" maxlength="5" spellcheck="false" autocomplete="off" />
+                <button type="button" id="search-rand-target" class="btn btn-sm btn-outline">Random</button>
+              </div>
+              <div id="search-target-error" class="field-error" role="alert"></div>
+            </div>
+
+            <div class="control-group">
+              <label for="search-k">Grover iterations (<code>k</code>): <strong id="search-k-val">3</strong> <span class="muted">(optimal k = <span id="search-kopt-val">3</span>)</span></label>
+              <input type="range" id="search-k" min="0" max="8" step="1" value="3" />
+              <div class="tick-hint">
+                <button type="button" id="search-set-opt" class="chip">Set Optimal</button>
+                <button type="button" id="search-set-over" class="chip">Try Overshoot</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>View mode</label>
+              <div class="segmented" role="group" aria-label="View mode">
+                <button type="button" class="seg-btn active" data-mode="prob">Probabilities</button>
+                <button type="button" class="seg-btn" data-mode="amp">Amplitudes</button>
+                <button type="button" class="seg-btn" data-mode="oracle">After Oracle</button>
+              </div>
+            </div>
+
+            <div class="control-row">
+              <div class="control-group">
+                <label for="search-shots">Shots</label>
+                <select id="search-shots">
+                  <option value="256">256</option>
+                  <option value="1024" selected>1024</option>
+                  <option value="4096">4096</option>
+                  <option value="8192">8192</option>
+                </select>
+              </div>
+              <div class="control-group">
+                <label for="search-noise">Noise p: <strong id="search-noise-val">0.0%</strong></label>
+                <input type="range" id="search-noise" min="0" max="0.20" step="0.01" value="0" />
+              </div>
+            </div>
+
+            <button type="button" id="search-resample" class="btn btn-primary btn-full">Resample Measurement Shots</button>
+          </div>
+
+          <div class="viz-col">
+            <div class="metrics-strip">
+              <div class="metric-pill">
+                <span>Theory</span>
+                <strong id="m-search-theory">96.13%</strong>
+              </div>
+              <div class="metric-pill">
+                <span>Exact</span>
+                <strong id="m-search-exact">96.13%</strong>
+              </div>
+              <div class="metric-pill">
+                <span>Sampled</span>
+                <strong id="m-search-sampled">—</strong>
+              </div>
+              <div class="metric-pill">
+                <span>Angle θ</span>
+                <strong id="m-search-theta">14.48°</strong>
+              </div>
+              <div class="metric-pill">
+                <span>Classical avg</span>
+                <strong id="m-search-classical">8 queries</strong>
+              </div>
+            </div>
+
+            <div class="chart-box">
+              <div class="chart-header">
+                <span id="search-chart-title">Measurement probability per basis state</span>
+                <span class="legend">
+                  <span class="dot dot-violet"></span>Target
+                  <span class="dot dot-cyan"></span>Other
+                </span>
+              </div>
+              <div id="search-chart" class="bar-chart-wrap" aria-live="polite"></div>
+            </div>
+            <div class="formula-note">
+              Formula: <code>P(k) = sin²((2k+1)θ)</code> where <code>sin(θ) = √(M/N)</code> and
+              <code>k_opt = round(π / (4θ) − 1/2)</code>.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive 2x2 Mini-Sudoku Solver -->
+    <section id="sudoku-sim" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Boolean-Constraint SAT Oracle</div>
+            <h2>2×2 Binary Mini-Sudoku Quantum Solver</h2>
+            <p class="section-desc">
+              Adjacent cells must differ (<code>v0≠v1, v0≠v2, v1≠v3, v2≠v3</code>). Toggle ancilla
+              uncomputation off to watch entanglement ruin interference — reproducing the exact Qiskit
+              <code>0.9453</code> vs <code>0.4531</code> result at <code>k=2</code>.
+            </p>
+          </div>
+        </div>
+
+        <div class="panel sim-grid">
+          <div class="controls-col">
+            <div class="sudoku-preview-wrap">
+              <div class="sudoku-board-card">
+                <div class="board-label">Interactive Board (click cells to flip)</div>
+                <div class="sudoku-board" id="sudoku-board" aria-label="2x2 binary Sudoku board">
+                  <button type="button" class="cell" data-idx="0" aria-label="Cell v0">0</button>
+                  <button type="button" class="cell" data-idx="1" aria-label="Cell v1">1</button>
+                  <button type="button" class="cell" data-idx="2" aria-label="Cell v2">1</button>
+                  <button type="button" class="cell" data-idx="3" aria-label="Cell v3">0</button>
+                </div>
+                <div class="board-meta">
+                  Bitstring <code>v3 v2 v1 v0</code>: <strong id="board-bitstr">0110</strong> ·
+                  <span id="board-status" class="status-valid">Valid solution ✓</span>
+                </div>
+              </div>
+              <div class="rules-list">
+                <div class="rule-item" id="rule-01">v0 ≠ v1</div>
+                <div class="rule-item" id="rule-02">v0 ≠ v2</div>
+                <div class="rule-item" id="rule-13">v1 ≠ v3</div>
+                <div class="rule-item" id="rule-23">v2 ≠ v3</div>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label for="sudoku-k">Grover iterations (<code>k</code>): <strong id="sudoku-k-val">2</strong> <span class="muted">(optimal k = 2)</span></label>
+              <input type="range" id="sudoku-k" min="0" max="5" step="1" value="2" />
+            </div>
+
+            <div class="control-group">
+              <label class="toggle-row" for="sudoku-uncompute">
+                <span>
+                  <strong>Uncompute clause ancillas</strong>
+                  <small class="block muted">Applies reverse CNOTs so ancillas return to |0000⟩</small>
+                </span>
+                <input type="checkbox" id="sudoku-uncompute" checked />
+              </label>
+            </div>
+
+            <div class="control-row">
+              <div class="control-group">
+                <label for="sudoku-shots">Shots</label>
+                <select id="sudoku-shots">
+                  <option value="512">512</option>
+                  <option value="1024" selected>1024</option>
+                  <option value="4096">4096</option>
+                  <option value="8192">8192</option>
+                </select>
+              </div>
+              <div class="control-group flex-end">
+                <button type="button" id="sudoku-resample" class="btn btn-primary btn-full">Resample</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="viz-col">
+            <div class="metrics-strip">
+              <div class="metric-pill">
+                <span>Valid P (sim)</span>
+                <strong id="m-sudoku-sim" class="accent-emerald">94.53%</strong>
+              </div>
+              <div class="metric-pill">
+                <span>Clean Theory</span>
+                <strong id="m-sudoku-theory">94.53%</strong>
+              </div>
+              <div class="metric-pill">
+                <span>Sampled</span>
+                <strong id="m-sudoku-sampled">—</strong>
+              </div>
+              <div class="metric-pill">
+                <span>Random Guess</span>
+                <strong>12.50%</strong>
+              </div>
+            </div>
+
+            <div class="chart-box">
+              <div class="chart-header">
+                <span>Probability over all 16 Sudoku boards (9-qubit circuit simulated via 8-qubit statevector)</span>
+                <span class="legend">
+                  <span class="dot dot-emerald"></span>Valid (0110, 1001)
+                  <span class="dot dot-slate"></span>Invalid
+                </span>
+              </div>
+              <div id="sudoku-chart" class="bar-chart-wrap"></div>
+            </div>
+            <div id="sudoku-warning" class="callout callout-amber hidden">
+              Broken oracle active: clause ancillas (<code>q4–q7</code>) are left entangled with the search
+              register, suppressing destructive interference and dropping success at <code>k=2</code> from
+              <strong>94.53%</strong> to <strong>45.31%</strong>.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Exact Qiskit Results -->
+    <section id="benchmarks" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Verified Qiskit 2.x Outputs</div>
+            <h2>Experimental Benchmarks &amp; Scaling</h2>
+            <p class="section-desc">
+              Loaded directly from <code>results/results.json</code> generated by <code>experiments.py</code>
+              using <code>StatevectorSampler</code> and <code>AerSimulator</code> depolarizing noise
+              (<code>p1 = 0.001</code>, <code>p2 = 0.02</code>).
+            </p>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Benchmark tabs">
+          <button type="button" class="tab-btn active" role="tab" data-tab="sweep_n4">Search Sweep (n=4)</button>
+          <button type="button" class="tab-btn" role="tab" data-tab="sudoku_sweep">Mini-Sudoku Sweep</button>
+          <button type="button" class="tab-btn" role="tab" data-tab="scaling">Quadratic Scaling</button>
+          <button type="button" class="tab-btn" role="tab" data-tab="noise">Noise Sensitivity</button>
+          <button type="button" class="tab-btn" role="tab" data-tab="compare">Handbook Comparison</button>
+        </div>
+
+        <div class="panel">
+          <div id="tab-content" class="tab-content">
+            <p class="muted">Loading Qiskit results from <code>results/results.json</code>…</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Figures Gallery -->
+    <section id="figures" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Generated Visualizations</div>
+            <h2>Circuits &amp; Experiment Figures</h2>
+            <p class="section-desc">Click any figure generated by <code>experiments.py</code> to inspect it full-size.</p>
+          </div>
+        </div>
+        <div id="figures-grid" class="figures-grid"></div>
+      </div>
+    </section>
+
+    <!-- Quick Start & Architecture -->
+    <section id="quickstart" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Repository Guide</div>
+            <h2>Run Locally with Qiskit 2.x</h2>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="panel">
+            <h3>Quick Start Commands</h3>
+            <pre class="code-block"><code>git clone https://github.com/Roshni61/Grover.git
+cd Grover
+pip install -r requirements.txt
+python -m pytest -q       # 21 unit tests
+python demo.py            # search for '1011' among 16 items
+python demo.py --sudoku   # solve the 2x2 binary Sudoku
+python experiments.py     # regenerate all figures &amp; JSON (~15 s)</code></pre>
+            <p class="muted small">
+              Note: Qiskit uses little-endian bit order (qubit 0 is the right-most character).
+              Both Sudoku solutions (<code>0110</code>, <code>1001</code>) are palindromes, so the reading is unambiguous.
+            </p>
+          </div>
+          <div class="panel">
+            <h3>Module Architecture</h3>
+            <ul class="arch-list">
+              <li><code>grover/core.py</code> — diffuser (<code>H^n X^n MCZ X^n H^n</code>), single-target phase oracle, circuit builder, <code>StatevectorSampler</code> runner, closed-form theory helpers.</li>
+              <li><code>grover/sudoku.py</code> — 9-qubit 2×2 Mini-Sudoku SAT oracle using CNOT-XOR clause ancillas, phase kickback on <code>|−⟩</code>, and reverse-CNOT uncomputation (plus broken-oracle toggle).</li>
+              <li><code>grover/noise.py</code> — Aer depolarizing noise model on <code>{u, cx}</code> basis gates and transpiled gate-count tracking.</li>
+              <li><code>experiments.py</code> — generates all 11 matplotlib figures, <code>results.json</code>, and <code>results_summary.md</code>.</li>
+              <li><code>tests/test_grover.py</code> — 21 pytest assertions verifying diffuser operator, oracle diagonals, theory agreement, overshoot, Sudoku validity, and broken oracle behavior.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Grover Search Engine &amp; Quantum Mini-Sudoku Solver · Project 17</span>
+      <span class="footer-links">
+        <a href="https://github.com/Roshni61/Grover" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="./results/results.json" target="_blank" rel="noopener noreferrer">results.json</a>
+        <a href="./results/results_summary.md" target="_blank" rel="noopener noreferrer">results_summary.md</a>
+      </span>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Figure viewer">
+    <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close figure viewer">✕</button>
+    <div class="lightbox-inner">
+      <img id="lightbox-img" src="" alt="" />
+      <div id="lightbox-caption" class="lightbox-caption"></div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
