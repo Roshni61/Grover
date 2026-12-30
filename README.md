@@ -1,5 +1,8 @@
 # Grover Search Engine & Quantum Mini-Sudoku Solver
 
+**Live Interactive Demo:** https://grover-wheat.vercel.app  
+**GitHub Repository:** https://github.com/Roshni61/Grover
+
 Internship project (Quantum Computing Internship Handbook, **Project 17**).
 Built with Qiskit 2.x, qiskit-aer, NumPy and Matplotlib.
 
